@@ -1,0 +1,75 @@
+# ---------- Tajemství a lokální konfigurace ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.p12
+*.jks
+*.keystore
+key.properties
+# Firebase service account (backend) – NIKDY necommitovat
+*firebase-adminsdk*.json
+firebase-service-account.json
+# Firebase klientské konfigurace – povolit, pokud bude repo soukromé
+google-services.json
+GoogleService-Info.plist
+firebase_options.dart
+
+# ---------- Data z docker compose (volumes na VPS) ----------
+data/
+backend/data/
+
+# ---------- .NET ----------
+bin/
+obj/
+*.user
+*.suo
+*.swp
+.vs/
+*.DotSettings.user
+TestResults/
+publish/
+appsettings.*.local.json
+
+# ---------- Flutter / Dart ----------
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.g.dart.bak
+coverage/
+# Android
+app/android/.gradle/
+app/android/local.properties
+app/android/**/GeneratedPluginRegistrant.java
+# iOS
+app/ios/Pods/
+app/ios/.symlinks/
+app/ios/Flutter/Flutter.framework
+app/ios/Flutter/Flutter.podspec
+app/ios/Flutter/Generated.xcconfig
+app/ios/Flutter/ephemeral/
+app/ios/Runner/GeneratedPluginRegistrant.*
+app/ios/**/xcuserdata/
+app/ios/**/*.xcworkspace/xcshareddata/
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.pbxuser
+# macOS
+app/macos/Flutter/ephemeral/
+
+# ---------- IDE / OS ----------
+.idea/
+*.iml
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+desktop.ini
