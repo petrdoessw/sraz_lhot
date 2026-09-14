@@ -1,0 +1,106 @@
+@page "/admin/uzivatele"
+@attribute [Authorize]
+@layout AdminLayout
+@inject AdminAuthService Auth
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Uživatelé – administrace</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Uživatelé administrace</MudText>
+
+<MudPaper Class="pa-4 mb-4">
+    <MudText Typo="Typo.h6" GutterBottom="true">Přidat uživatele</MudText>
+    <MudForm @ref="_form">
+        <MudGrid>
+            <MudItem xs="12" sm="5">
+                <MudTextField @bind-Value="_newUsername" Label="Uživatelské jméno" Required="true" RequiredError="Zadejte jméno." MaxLength="100" />
+            </MudItem>
+            <MudItem xs="12" sm="5">
+                <MudTextField @bind-Value="_newPassword" Label="Heslo" InputType="InputType.Password" Required="true" RequiredError="Zadejte heslo."
+                              Validation="@((Func<string, string?>)ValidatePassword)" />
+            </MudItem>
+            <MudItem xs="12" sm="2" Class="d-flex align-center">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync" FullWidth="true">Přidat</MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudForm>
+</MudPaper>
+
+<MudTable Items="_users" Hover="true" Dense="true" Loading="!_loaded">
+    <HeaderContent>
+        <MudTh>Uživatel</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Uživatel">@context.Username</MudTd>
+        <MudTd Style="white-space: nowrap; text-align: right">
+            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Key" OnClick="() => ChangePasswordAsync(context)">Změnit heslo</MudButton>
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(context)" Disabled="_users.Count <= 1" />
+        </MudTd>
+    </RowTemplate>
+</MudTable>
+
+@code {
+    private bool _loaded;
+    private MudForm _form = default!;
+    private List<AdminUser> _users = [];
+    private string _newUsername = "", _newPassword = "";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _users = await Auth.ListAsync();
+        _loaded = true;
+    }
+
+    private static string? ValidatePassword(string p) =>
+        p.Length < 8 ? "Alespoň 8 znaků." : null;
+
+    private async Task CreateAsync()
+    {
+        await _form.Validate();
+        if (!_form.IsValid) return;
+
+        if (_users.Any(u => u.Username == _newUsername.Trim().ToLowerInvariant()))
+        {
+            Snackbar.Add("Uživatel s tímto jménem už existuje.", Severity.Error);
+            return;
+        }
+
+        await Auth.CreateAsync(_newUsername, _newPassword);
+        _newUsername = _newPassword = "";
+        await _form.ResetAsync();
+        Snackbar.Add("Uživatel přidán.", Severity.Success);
+        await LoadAsync();
+    }
+
+    private async Task ChangePasswordAsync(AdminUser user)
+    {
+        var parameters = new DialogParameters<PasswordDialog> { { d => d.Username, user.Username } };
+        var dialog = await Dialogs.ShowAsync<PasswordDialog>("Změnit heslo", parameters);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not string password) return;
+
+        await Auth.SetPasswordAsync(user.Id, password);
+        Snackbar.Add("Heslo změněno.", Severity.Success);
+    }
+
+    private async Task DeleteAsync(AdminUser user)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync("Smazat uživatele", $"Opravdu smazat „{user.Username}“?", yesText: "Smazat", cancelText: "Zrušit");
+        if (confirmed != true) return;
+
+        try
+        {
+            await Auth.DeleteAsync(user.Id);
+            Snackbar.Add("Smazáno.", Severity.Success);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        await LoadAsync();
+    }
+}

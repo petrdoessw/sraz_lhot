@@ -1,0 +1,112 @@
+@page "/admin/program"
+@attribute [Authorize]
+@layout AdminLayout
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Program – administrace</PageTitle>
+
+<div class="d-flex align-center mb-4">
+    <MudText Typo="Typo.h4">Program</MudText>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => EditAsync(null)">
+        Přidat položku
+    </MudButton>
+</div>
+
+<MudTable Items="_items" Hover="true" Dense="true" Loading="!_loaded" GroupBy="_groupByDay" GroupHeaderStyle="background-color: var(--mud-palette-background-gray)">
+    <HeaderContent>
+        <MudTh>Čas</MudTh>
+        <MudTh>Název</MudTh>
+        <MudTh>Umělec</MudTh>
+        <MudTh>Místo</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <GroupHeaderTemplate>
+        <MudTh colspan="5"><strong>@(((DateTime)context.Key).ToString("dddd d. M. yyyy", _cs))</strong></MudTh>
+    </GroupHeaderTemplate>
+    <RowTemplate>
+        <MudTd DataLabel="Čas" Style="white-space: nowrap">
+            @context.StartsAt.ToString("H:mm")@(context.EndsAt is null ? "" : $" – {context.EndsAt:H:mm}")
+        </MudTd>
+        <MudTd DataLabel="Název">@context.Title</MudTd>
+        <MudTd DataLabel="Umělec">@(context.ArtistId is null ? "" : _artistNames.GetValueOrDefault(context.ArtistId.Value, "?"))</MudTd>
+        <MudTd DataLabel="Místo">@context.Place</MudTd>
+        <MudTd Style="white-space: nowrap; text-align: right">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => EditAsync(context)" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(context)" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Program je zatím prázdný.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private static readonly System.Globalization.CultureInfo _cs = new("cs-CZ");
+
+    private bool _loaded;
+    private List<ProgramItem> _items = [];
+    private List<Artist> _artists = [];
+    private Dictionary<int, string> _artistNames = [];
+    private EventSettings _settings = new();
+
+    private readonly TableGroupDefinition<ProgramItem> _groupByDay = new()
+    {
+        GroupName = "Den",
+        Expandable = false,
+        Selector = p => p.StartsAt.Date,
+    };
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _items = await db.ProgramItems.AsNoTracking().OrderBy(p => p.StartsAt).ToListAsync();
+        _artists = await db.Artists.AsNoTracking().OrderBy(a => a.Name).ToListAsync();
+        _artistNames = _artists.ToDictionary(a => a.Id, a => a.Name);
+        _settings = await db.EventSettings.AsNoTracking().SingleAsync(s => s.Id == EventSettings.SingletonId);
+        _loaded = true;
+    }
+
+    private async Task EditAsync(ProgramItem? existing)
+    {
+        var item = existing is null
+            ? new ProgramItem { StartsAt = _settings.EventStart.ToDateTime(new TimeOnly(10, 0)) }
+            : new ProgramItem
+            {
+                Id = existing.Id, Title = existing.Title, StartsAt = existing.StartsAt, EndsAt = existing.EndsAt,
+                Place = existing.Place, Description = existing.Description, ArtistId = existing.ArtistId,
+            };
+
+        var parameters = new DialogParameters<ProgramItemDialog>
+        {
+            { d => d.Item, item },
+            { d => d.Artists, _artists },
+        };
+        var dialog = await Dialogs.ShowAsync<ProgramItemDialog>(existing is null ? "Nová položka programu" : "Upravit položku", parameters);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (item.Id == 0) db.ProgramItems.Add(item);
+        else db.ProgramItems.Update(item);
+        await db.SaveChangesAsync();
+
+        Snackbar.Add("Uloženo.", Severity.Success);
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(ProgramItem item)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync("Smazat položku", $"Opravdu smazat „{item.Title}“?", yesText: "Smazat", cancelText: "Zrušit");
+        if (confirmed != true) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await db.ProgramItems.Where(p => p.Id == item.Id).ExecuteDeleteAsync();
+        Snackbar.Add("Smazáno.", Severity.Success);
+        await LoadAsync();
+    }
+}

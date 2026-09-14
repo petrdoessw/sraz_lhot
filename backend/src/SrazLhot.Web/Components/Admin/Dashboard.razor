@@ -1,0 +1,84 @@
+@page "/admin"
+@attribute [Authorize]
+@layout AdminLayout
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject BundleBuilder Bundles
+
+<PageTitle>Přehled – administrace</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Přehled</MudText>
+
+@if (_loaded)
+{
+    <MudGrid>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.overline">Program</MudText>
+                <MudText Typo="Typo.h4">@_programCount</MudText>
+                <MudLink Href="/admin/program">Upravit</MudLink>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.overline">Umělci</MudText>
+                <MudText Typo="Typo.h4">@_artistCount</MudText>
+                <MudLink Href="/admin/umelci">Upravit</MudLink>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.overline">Aktuality</MudText>
+                <MudText Typo="Typo.h4">@_newsCount</MudText>
+                <MudLink Href="/admin/aktuality">Upravit</MudLink>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.overline">Info stránky</MudText>
+                <MudText Typo="Typo.h4">@_pageCount</MudText>
+                <MudLink Href="/admin/info">Upravit</MudLink>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.h6" GutterBottom="true">Zveřejněná verze</MudText>
+                @if (_latest is null)
+                {
+                    <MudAlert Severity="Severity.Warning">Zatím nebylo nic zveřejněno – appka nemá co stáhnout.</MudAlert>
+                }
+                else
+                {
+                    <MudText>
+                        Verze <strong>@_latest.Version</strong>, zveřejněno @_latest.PublishedAt.ToString("d. M. yyyy H:mm")
+                        (@_latest.PublishedBy)
+                    </MudText>
+                }
+                <MudButton Href="/admin/publikovat" Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" StartIcon="@Icons.Material.Filled.Publish">
+                    Publikovat
+                </MudButton>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+else
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+
+@code {
+    private bool _loaded;
+    private int _programCount, _artistCount, _newsCount, _pageCount;
+    private PublishedBundle? _latest;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _programCount = await db.ProgramItems.CountAsync();
+        _artistCount = await db.Artists.CountAsync();
+        _newsCount = await db.NewsItems.CountAsync();
+        _pageCount = await db.InfoPages.CountAsync();
+        _latest = await Bundles.GetLatestAsync();
+        _loaded = true;
+    }
+}

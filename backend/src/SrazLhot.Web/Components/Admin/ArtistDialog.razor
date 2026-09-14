@@ -1,0 +1,123 @@
+@inject MediaService Media
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="_form">
+            <MudTextField @bind-Value="Artist.Name" Label="Název" Required="true" RequiredError="Zadejte název." MaxLength="200" Class="mb-3" />
+            <MudTextField @bind-Value="Artist.Description" Label="Krátký popis" Lines="4" MaxLength="4000" Class="mb-3" />
+            <MudNumericField @bind-Value="Artist.SortOrder" Label="Pořadí" HelperText="Nižší číslo = dřív v seznamu" Class="mb-4" />
+
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Fotka</MudText>
+            <div class="d-flex align-center gap-4 mb-4">
+                @if (Artist.PhotoFile is not null)
+                {
+                    <MudImage Src="@Media.PublicUrl(Artist.PhotoFile)" Width="96" Height="96" ObjectFit="ObjectFit.Cover" Class="rounded" />
+                }
+                <MudFileUpload T="IBrowserFile" FilesChanged="UploadAsync" Accept=".jpg,.jpeg,.png,.webp,.heic">
+                    <ActivatorContent>
+                        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PhotoCamera" Disabled="_uploading">
+                            @(_uploading ? "Nahrávám…" : Artist.PhotoFile is null ? "Nahrát fotku" : "Vyměnit fotku")
+                        </MudButton>
+                    </ActivatorContent>
+                </MudFileUpload>
+                @if (Artist.PhotoFile is not null)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="RemovePhoto" />
+                }
+            </div>
+
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Odkazy</MudText>
+            @foreach (var link in Artist.Links)
+            {
+                <div class="d-flex gap-2 mb-2 align-center">
+                    <MudSelect T="string" @bind-Value="link.Type" Style="max-width: 150px" Dense="true">
+                        @foreach (var t in LinkTypes)
+                        {
+                            <MudSelectItem T="string" Value="@t">@t</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTextField @bind-Value="link.Url" Placeholder="https://…" Required="true" RequiredError="Zadejte URL."
+                                  Validation="@((Func<string, string?>)ValidateUrl)" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => Artist.Links.Remove(link)" />
+                </div>
+            }
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="AddLink">Přidat odkaz</MudButton>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Zrušit</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_uploading">Uložit</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly string[] LinkTypes = ["spotify", "bandzone", "youtube", "instagram", "facebook", "web"];
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public Artist Artist { get; set; } = new();
+
+    private MudForm _form = default!;
+    private bool _uploading;
+
+    private void AddLink() => Artist.Links.Add(new ArtistLink { Type = Artist.Links.Count == 0 ? "spotify" : "web" });
+
+    private static string? ValidateUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == "https" || uri.Scheme == "http")
+            ? null
+            : "Zadejte celou adresu včetně https://";
+
+    private async Task UploadAsync(IBrowserFile file)
+    {
+        _uploading = true;
+        try
+        {
+            using var buffer = new MemoryStream();
+            await using (var input = file.OpenReadStream(maxAllowedSize: 25 * 1024 * 1024))
+            {
+                await input.CopyToAsync(buffer);
+            }
+            buffer.Position = 0;
+
+            // Soubor nahraný dřív v tomto dialogu je sirotek – smazat. Původní fotku (z DB)
+            // maže až stránka po uložení, kdyby uživatel dialog zrušil.
+            if (_uploadedInDialog is not null) Media.Delete(_uploadedInDialog);
+            Artist.PhotoFile = await Media.SaveImageAsync(buffer, MediaKind.ArtistPhoto);
+            _uploadedInDialog = Artist.PhotoFile;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Fotku se nepodařilo nahrát: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _uploading = false;
+        }
+    }
+
+    private string? _uploadedInDialog;
+
+    private void RemovePhoto()
+    {
+        if (_uploadedInDialog is not null && _uploadedInDialog == Artist.PhotoFile)
+        {
+            Media.Delete(_uploadedInDialog);
+            _uploadedInDialog = null;
+        }
+        Artist.PhotoFile = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        await _form.Validate();
+        if (!_form.IsValid) return;
+
+        Artist.Name = Artist.Name.Trim();
+        Artist.Links.RemoveAll(l => string.IsNullOrWhiteSpace(l.Url));
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

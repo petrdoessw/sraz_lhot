@@ -1,0 +1,16 @@
+# Lokální vývoj: jen databáze. Appku spouštíš z IDE / `dotnet run`.
+#   docker compose -f docker-compose.dev.yml up -d
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: srazlhot
+      POSTGRES_PASSWORD: srazlhot
+      POSTGRES_DB: srazlhot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_dev:/var/lib/postgresql/data
+
+volumes:
+  pg_dev:

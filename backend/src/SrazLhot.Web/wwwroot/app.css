@@ -1,0 +1,127 @@
+/* Veřejné (statické) stránky a login. Admin používá MudBlazor. */
+
+:root {
+    --green: #2a8444;
+    --green-dark: #065a3b;
+    --red: #b73b3b;
+    --text: #2f282a;
+    --cream: #fff8e9;
+    --card: #ffffff;
+}
+
+body {
+    margin: 0;
+    font-family: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background: var(--cream);
+}
+
+main.public {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 2rem 1rem 4rem;
+    line-height: 1.55;
+}
+
+main.public h1 {
+    color: var(--green-dark);
+    margin-top: 0;
+}
+
+main.public h2 {
+    color: var(--green);
+    font-size: 1.15rem;
+    margin-top: 1.75rem;
+}
+
+main.public a {
+    color: var(--green);
+}
+
+.muted {
+    color: #6f6a6b;
+    margin-top: -0.5rem;
+}
+
+/* Login */
+.login-card {
+    max-width: 380px;
+    margin: 3rem auto 0;
+    padding: 2rem;
+    background: var(--card);
+    border-radius: 12px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+}
+
+.login-card label {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+}
+
+.login-card input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 0.35rem;
+    padding: 0.6rem 0.75rem;
+    font: inherit;
+    font-weight: 400;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+.login-card input:focus {
+    outline: 2px solid var(--green);
+    border-color: var(--green);
+}
+
+.login-card button {
+    width: 100%;
+    padding: 0.7rem;
+    font: inherit;
+    font-weight: 600;
+    color: #fff;
+    background: var(--green);
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.login-card button:hover {
+    background: var(--green-dark);
+}
+
+.login-card .error,
+.validation-message {
+    color: var(--red);
+    font-size: 0.9rem;
+}
+
+.validation-errors {
+    padding-left: 1.2rem;
+    margin: 0 0 1rem;
+}
+
+/* Blazor error UI (šablona) */
+#blazor-error-ui {
+    color-scheme: light only;
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}

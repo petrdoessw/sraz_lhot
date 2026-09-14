@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+data/
+secrets/
+.env
+.env.*
+docker-compose*.yml
+Caddyfile
+README.md

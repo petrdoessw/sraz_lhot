@@ -1,0 +1,40 @@
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="_form">
+            <MudGrid>
+                <MudItem xs="12" sm="8">
+                    <MudTextField @bind-Value="Page.Title" Label="Nadpis" Required="true" RequiredError="Zadejte nadpis." MaxLength="200" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudNumericField @bind-Value="Page.SortOrder" Label="Pořadí" />
+                </MudItem>
+            </MudGrid>
+            <MudTextField @bind-Value="Page.Body" Label="Text" Lines="16" MaxLength="50000" Class="mt-3"
+                          HelperText="Markdown: nadpisy (## Nadpis), **tučně**, seznamy (- položka), odkazy [text](https://…)" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Zrušit</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync">Uložit</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public InfoPage Page { get; set; } = new();
+
+    private MudForm _form = default!;
+
+    private async Task SaveAsync()
+    {
+        await _form.Validate();
+        if (!_form.IsValid) return;
+
+        Page.Title = Page.Title.Trim();
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

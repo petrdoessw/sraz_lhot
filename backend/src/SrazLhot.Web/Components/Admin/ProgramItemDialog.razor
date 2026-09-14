@@ -1,0 +1,62 @@
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="_form">
+            <MudTextField @bind-Value="Item.Title" Label="Název" Required="true" RequiredError="Zadejte název." MaxLength="200" Class="mb-3" />
+
+            <MudGrid>
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="DateTime?" @bind-Value="_startsAt" Label="Začátek" InputType="InputType.DateTimeLocal" Format="s"
+                                  Required="true" RequiredError="Zadejte začátek." />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="DateTime?" @bind-Value="Item.EndsAt" Label="Konec (nepovinné)" InputType="InputType.DateTimeLocal" Format="s"
+                                  Validation="@((Func<DateTime?, string?>)ValidateEnd)" />
+                </MudItem>
+            </MudGrid>
+
+            <MudSelect T="int?" @bind-Value="Item.ArtistId" Label="Umělec (nepovinné)" Clearable="true" Class="mb-3">
+                @foreach (var a in Artists)
+                {
+                    <MudSelectItem T="int?" Value="@a.Id">@a.Name</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudTextField @bind-Value="Item.Place" Label="Místo" HelperText="Např. pódium, hřiště, u hospody" MaxLength="100" Class="mb-3" />
+
+            <MudTextField @bind-Value="Item.Description" Label="Krátký popis (nepovinné)" Lines="3" MaxLength="4000" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Zrušit</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync">Uložit</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public ProgramItem Item { get; set; } = new();
+    [Parameter] public List<Artist> Artists { get; set; } = [];
+
+    private MudForm _form = default!;
+    private DateTime? _startsAt;
+
+    protected override void OnInitialized() => _startsAt = Item.StartsAt;
+
+    private string? ValidateEnd(DateTime? end) =>
+        end is not null && _startsAt is not null && end <= _startsAt ? "Konec musí být po začátku." : null;
+
+    private async Task SaveAsync()
+    {
+        await _form.Validate();
+        if (!_form.IsValid || _startsAt is null) return;
+
+        Item.StartsAt = _startsAt.Value;
+        Item.Title = Item.Title.Trim();
+        Item.Place = Item.Place.Trim();
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

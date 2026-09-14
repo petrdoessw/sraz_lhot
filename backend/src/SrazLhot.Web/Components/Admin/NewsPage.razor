@@ -1,0 +1,148 @@
+@page "/admin/aktuality"
+@attribute [Authorize]
+@layout AdminLayout
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject PushService Push
+
+<PageTitle>Aktuality – administrace</PageTitle>
+
+<div class="d-flex align-center mb-4">
+    <MudText Typo="Typo.h4">Aktuality</MudText>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => EditAsync(null)">
+        Nová aktualita
+    </MudButton>
+</div>
+
+<MudAlert Severity="Severity.Info" Class="mb-4">
+    Aktuality jsou v aplikaci vidět <strong>hned po uložení</strong> (nečekají na publikování).
+    Push notifikace se posílá zvlášť tlačítkem – jde poslat jen jednou.
+</MudAlert>
+
+@if (!Push.Enabled)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">
+        Push notifikace nejsou nakonfigurované (chybí Firebase service account). Aktuality fungují, jen se nepošle notifikace.
+    </MudAlert>
+}
+
+<MudTable Items="_items" Hover="true" Dense="true" Loading="!_loaded">
+    <HeaderContent>
+        <MudTh>Zveřejněno</MudTh>
+        <MudTh>Titulek</MudTh>
+        <MudTh>Push</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Zveřejněno" Style="white-space: nowrap">@context.PublishedAt.ToString("d. M. H:mm")</MudTd>
+        <MudTd DataLabel="Titulek">@context.Title</MudTd>
+        <MudTd DataLabel="Push">
+            @if (context.PushSentAt is not null)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Filled.Check">odesláno @context.PushSentAt.Value.ToString("d. M. H:mm")</MudChip>
+            }
+            else
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.NotificationsActive"
+                           OnClick="() => SendPushAsync(context)" Disabled="_sending">
+                    Poslat push
+                </MudButton>
+            }
+        </MudTd>
+        <MudTd Style="white-space: nowrap; text-align: right">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => EditAsync(context)" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(context)" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Zatím žádné aktuality.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private bool _loaded;
+    private bool _sending;
+    private List<NewsItem> _items = [];
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _items = await db.NewsItems.AsNoTracking().OrderByDescending(n => n.PublishedAt).ToListAsync();
+        _loaded = true;
+    }
+
+    private async Task EditAsync(NewsItem? existing)
+    {
+        var item = existing is null
+            ? new NewsItem { PublishedAt = EventTime.Now }
+            : new NewsItem { Id = existing.Id, Title = existing.Title, Body = existing.Body, PublishedAt = existing.PublishedAt, PushSentAt = existing.PushSentAt };
+
+        var parameters = new DialogParameters<NewsDialog> { { d => d.Item, item } };
+        var dialog = await Dialogs.ShowAsync<NewsDialog>(existing is null ? "Nová aktualita" : "Upravit aktualitu", parameters);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (item.Id == 0) db.NewsItems.Add(item);
+        else db.NewsItems.Update(item);
+        await db.SaveChangesAsync();
+
+        Snackbar.Add("Uloženo.", Severity.Success);
+        await LoadAsync();
+    }
+
+    private async Task SendPushAsync(NewsItem item)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync("Poslat push notifikaci",
+            $"Notifikace „{item.Title}“ přijde všem, kdo mají appku. Jde to udělat jen jednou. Poslat?",
+            yesText: "Poslat", cancelText: "Zrušit");
+        if (confirmed != true) return;
+
+        _sending = true;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var fresh = await db.NewsItems.SingleAsync(n => n.Id == item.Id);
+            if (fresh.PushSentAt is not null)
+            {
+                Snackbar.Add("Push už byl odeslán.", Severity.Warning);
+                return;
+            }
+
+            var messageId = await Push.SendNewsAsync(fresh);
+            if (messageId is null)
+            {
+                Snackbar.Add("Push není nakonfigurovaný, nic se neodeslalo.", Severity.Warning);
+                return;
+            }
+
+            fresh.PushSentAt = EventTime.Now;
+            await db.SaveChangesAsync();
+            Snackbar.Add("Push odeslán.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Odeslání selhalo: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _sending = false;
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(NewsItem item)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync("Smazat aktualitu", $"Opravdu smazat „{item.Title}“?", yesText: "Smazat", cancelText: "Zrušit");
+        if (confirmed != true) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await db.NewsItems.Where(n => n.Id == item.Id).ExecuteDeleteAsync();
+        Snackbar.Add("Smazáno.", Severity.Success);
+        await LoadAsync();
+    }
+}

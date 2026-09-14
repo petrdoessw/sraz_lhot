@@ -1,0 +1,145 @@
+@page "/admin/nastaveni"
+@attribute [Authorize]
+@layout AdminLayout
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+@inject MediaService Media
+
+<PageTitle>Nastavení – administrace</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Nastavení a plánek</MudText>
+
+@if (!_loaded)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudPaper Class="pa-4 mb-4">
+        <MudForm @ref="_form">
+            <MudTextField @bind-Value="_settings.EventName" Label="Název akce" Required="true" MaxLength="200" Class="mb-3" />
+            <MudGrid Class="mb-3">
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="_start" Label="Začátek" DateFormat="d. M. yyyy" Required="true" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="_end" Label="Konec" DateFormat="d. M. yyyy" Required="true" />
+                </MudItem>
+            </MudGrid>
+            <MudTextField @bind-Value="_settings.ContactEmail" Label="Kontaktní e-mail" InputType="InputType.Email" MaxLength="200" Class="mb-3" />
+            <MudTextField @bind-Value="_settings.MinAppVersion" Label="Minimální verze aplikace" MaxLength="20" Class="mb-3"
+                          HelperText="Neměň, pokud nevíš proč – starší appky zobrazí výzvu k aktualizaci"
+                          Validation="@((Func<string, string?>)ValidateVersion)" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_saving">Uložit</MudButton>
+        </MudForm>
+    </MudPaper>
+
+    <MudPaper Class="pa-4">
+        <MudText Typo="Typo.h6" GutterBottom="true">Plánek areálu</MudText>
+        <MudText Class="mb-3">
+            Jeden obrázek s piny a popisky přímo v něm. Ideálně na šířku, ostrý, max. cca 4000 px –
+            větší se automaticky zmenší. Změna se projeví až po publikování.
+        </MudText>
+        @if (_settings.MapImageFile is not null)
+        {
+            <MudImage Src="@Media.PublicUrl(_settings.MapImageFile)" Fluid="true" Class="rounded mb-3" Style="max-height: 400px" />
+        }
+        <div class="d-flex gap-2">
+            <MudFileUpload T="IBrowserFile" FilesChanged="UploadMapAsync" Accept=".jpg,.jpeg,.png,.webp">
+                <ActivatorContent>
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Map" Disabled="_uploading">
+                        @(_uploading ? "Nahrávám…" : _settings.MapImageFile is null ? "Nahrát plánek" : "Vyměnit plánek")
+                    </MudButton>
+                </ActivatorContent>
+            </MudFileUpload>
+            @if (_settings.MapImageFile is not null)
+            {
+                <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" OnClick="RemoveMapAsync">Odstranit</MudButton>
+            }
+        </div>
+    </MudPaper>
+}
+
+@code {
+    private bool _loaded, _saving, _uploading;
+    private MudForm _form = default!;
+    private EventSettings _settings = new();
+    private DateTime? _start, _end;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _settings = await db.EventSettings.AsNoTracking().SingleAsync(s => s.Id == EventSettings.SingletonId);
+        _start = _settings.EventStart.ToDateTime(TimeOnly.MinValue);
+        _end = _settings.EventEnd.ToDateTime(TimeOnly.MinValue);
+        _loaded = true;
+    }
+
+    private static string? ValidateVersion(string v) =>
+        Version.TryParse(v, out _) ? null : "Formát např. 1.0.0";
+
+    private async Task SaveAsync()
+    {
+        await _form.Validate();
+        if (!_form.IsValid || _start is null || _end is null) return;
+        if (_end < _start)
+        {
+            Snackbar.Add("Konec nemůže být před začátkem.", Severity.Error);
+            return;
+        }
+
+        _saving = true;
+        _settings.EventStart = DateOnly.FromDateTime(_start.Value);
+        _settings.EventEnd = DateOnly.FromDateTime(_end.Value);
+        _settings.EventName = _settings.EventName.Trim();
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        db.EventSettings.Update(_settings);
+        await db.SaveChangesAsync();
+        _saving = false;
+        Snackbar.Add("Uloženo.", Severity.Success);
+    }
+
+    private async Task UploadMapAsync(IBrowserFile file)
+    {
+        _uploading = true;
+        try
+        {
+            using var buffer = new MemoryStream();
+            await using (var input = file.OpenReadStream(maxAllowedSize: 40 * 1024 * 1024))
+            {
+                await input.CopyToAsync(buffer);
+            }
+            buffer.Position = 0;
+
+            var newFile = await Media.SaveImageAsync(buffer, MediaKind.Map);
+            var oldFile = _settings.MapImageFile;
+
+            await using var db = await DbFactory.CreateDbContextAsync();
+            await db.EventSettings.Where(s => s.Id == EventSettings.SingletonId)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.MapImageFile, newFile));
+            _settings.MapImageFile = newFile;
+            Media.Delete(oldFile);
+            Snackbar.Add("Plánek nahrán.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Plánek se nepodařilo nahrát: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _uploading = false;
+        }
+    }
+
+    private async Task RemoveMapAsync()
+    {
+        var oldFile = _settings.MapImageFile;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await db.EventSettings.Where(s => s.Id == EventSettings.SingletonId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.MapImageFile, (string?)null));
+        _settings.MapImageFile = null;
+        Media.Delete(oldFile);
+        Snackbar.Add("Plánek odstraněn.", Severity.Success);
+    }
+}

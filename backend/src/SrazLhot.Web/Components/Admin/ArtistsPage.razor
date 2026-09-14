@@ -1,0 +1,115 @@
+@page "/admin/umelci"
+@attribute [Authorize]
+@layout AdminLayout
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject MediaService Media
+
+<PageTitle>Umělci – administrace</PageTitle>
+
+<div class="d-flex align-center mb-4">
+    <MudText Typo="Typo.h4">Umělci</MudText>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => EditAsync(null)">
+        Přidat umělce
+    </MudButton>
+</div>
+
+<MudTable Items="_artists" Hover="true" Dense="true" Loading="!_loaded">
+    <HeaderContent>
+        <MudTh></MudTh>
+        <MudTh>Název</MudTh>
+        <MudTh>Odkazy</MudTh>
+        <MudTh>Pořadí</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd Style="width: 56px">
+            @if (context.PhotoFile is not null)
+            {
+                <MudAvatar Size="Size.Medium"><MudImage Src="@Media.PublicUrl(context.PhotoFile)" /></MudAvatar>
+            }
+            else
+            {
+                <MudAvatar Size="Size.Medium" Color="Color.Default"><MudIcon Icon="@Icons.Material.Filled.MusicNote" /></MudAvatar>
+            }
+        </MudTd>
+        <MudTd DataLabel="Název">@context.Name</MudTd>
+        <MudTd DataLabel="Odkazy">
+            @foreach (var link in context.Links)
+            {
+                <MudChip T="string" Size="Size.Small" Href="@link.Url" Target="_blank">@link.Type</MudChip>
+            }
+        </MudTd>
+        <MudTd DataLabel="Pořadí">@context.SortOrder</MudTd>
+        <MudTd Style="white-space: nowrap; text-align: right">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => EditAsync(context)" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(context)" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Zatím žádní umělci.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private bool _loaded;
+    private List<Artist> _artists = [];
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _artists = await db.Artists.AsNoTracking().OrderBy(a => a.SortOrder).ThenBy(a => a.Name).ToListAsync();
+        _loaded = true;
+    }
+
+    private async Task EditAsync(Artist? existing)
+    {
+        var artist = existing is null
+            ? new Artist { SortOrder = (_artists.Count == 0 ? 0 : _artists.Max(a => a.SortOrder)) + 10 }
+            : new Artist
+            {
+                Id = existing.Id, Name = existing.Name, Description = existing.Description, PhotoFile = existing.PhotoFile,
+                SortOrder = existing.SortOrder,
+                Links = existing.Links.Select(l => new ArtistLink { Type = l.Type, Url = l.Url }).ToList(),
+            };
+        var originalPhoto = artist.PhotoFile;
+
+        var parameters = new DialogParameters<ArtistDialog> { { d => d.Artist, artist } };
+        var dialog = await Dialogs.ShowAsync<ArtistDialog>(existing is null ? "Nový umělec" : "Upravit umělce", parameters);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            // Dialog mohl nahrát novou fotku a pak být zrušen – uklidit.
+            if (artist.PhotoFile != originalPhoto) Media.Delete(artist.PhotoFile);
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (artist.Id == 0) db.Artists.Add(artist);
+        else db.Artists.Update(artist);
+        await db.SaveChangesAsync();
+
+        if (originalPhoto is not null && artist.PhotoFile != originalPhoto) Media.Delete(originalPhoto);
+
+        Snackbar.Add("Uloženo.", Severity.Success);
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(Artist artist)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync("Smazat umělce",
+            $"Opravdu smazat „{artist.Name}“? Položky programu zůstanou, jen se odpojí.",
+            yesText: "Smazat", cancelText: "Zrušit");
+        if (confirmed != true) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await db.Artists.Where(a => a.Id == artist.Id).ExecuteDeleteAsync();
+        Media.Delete(artist.PhotoFile);
+        Snackbar.Add("Smazáno.", Severity.Success);
+        await LoadAsync();
+    }
+}

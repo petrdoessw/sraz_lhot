@@ -16,9 +16,8 @@ google-services.json
 GoogleService-Info.plist
 firebase_options.dart
 
-# ---------- Data z docker compose (volumes na VPS) ----------
-data/
-backend/data/
+# ---------- Data z docker compose (volumes na VPS) – ukotveno, aby to nechytilo src/.../Data/ ----------
+/backend/data/
 
 # ---------- .NET ----------
 bin/
@@ -73,3 +72,7 @@ app/macos/Flutter/ephemeral/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ---------- Backend: tajemství a lokální media ----------
+backend/secrets/
+backend/src/SrazLhot.Web/media/

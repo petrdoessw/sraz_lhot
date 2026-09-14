@@ -1,0 +1,86 @@
+@page "/admin/publikovat"
+@attribute [Authorize]
+@layout AdminLayout
+@inject BundleBuilder Bundles
+@inject ISnackbar Snackbar
+
+<PageTitle>Publikovat – administrace</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Publikovat</MudText>
+
+<MudText Class="mb-4">
+    Úpravy v administraci se v mobilní aplikaci projeví <strong>až po publikování</strong>.
+    Do té doby uživatelé vidí poslední zveřejněnou verzi. Aktuality se publikují samy hned po uložení.
+</MudText>
+
+<MudPaper Class="pa-4 mb-4">
+    <MudText Typo="Typo.h6" GutterBottom="true">Poslední zveřejněná verze</MudText>
+    @if (_latest is null)
+    {
+        <MudAlert Severity="Severity.Warning">Zatím nebylo nic zveřejněno.</MudAlert>
+    }
+    else
+    {
+        <MudText>Verze <strong>@_latest.Version</strong></MudText>
+        <MudText>Zveřejněno @_latest.PublishedAt.ToString("d. M. yyyy H:mm") (@_latest.PublishedBy)</MudText>
+        <MudLink Href="/api/v1/bundle" Target="_blank" Class="mt-2 d-inline-block">Zobrazit zveřejněný JSON</MudLink>
+    }
+</MudPaper>
+
+<MudPaper Class="pa-4">
+    <MudText Typo="Typo.h6" GutterBottom="true">Co se zveřejní</MudText>
+    @if (_preview is not null)
+    {
+        <MudSimpleTable Dense="true" Class="mb-4" Style="max-width: 420px">
+            <tbody>
+                <tr><td>Položek programu</td><td>@_preview.Program.Count</td></tr>
+                <tr><td>Umělců</td><td>@_preview.Artists.Count</td></tr>
+                <tr><td>Info stránek</td><td>@_preview.InfoPages.Count</td></tr>
+                <tr><td>Plánek</td><td>@(_preview.Event.MapImageUrl is null ? "chybí" : "nahrán")</td></tr>
+                <tr><td>Min. verze appky</td><td>@_preview.MinAppVersion</td></tr>
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+               StartIcon="@Icons.Material.Filled.Publish" OnClick="PublishAsync" Disabled="_publishing">
+        @(_publishing ? "Publikuji…" : "Publikovat aktuální stav")
+    </MudButton>
+</MudPaper>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private PublishedBundle? _latest;
+    private SrazLhot.Web.Api.BundleDto? _preview;
+    private bool _publishing;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _latest = await Bundles.GetLatestAsync();
+        _preview = await Bundles.BuildAsync((_latest?.Version ?? 0) + 1, EventTime.Now);
+    }
+
+    private async Task PublishAsync()
+    {
+        _publishing = true;
+        try
+        {
+            var user = (await AuthState).User.Identity?.Name ?? "?";
+            var bundle = await Bundles.PublishAsync(user);
+            Snackbar.Add($"Zveřejněna verze {bundle.Version}.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Publikování selhalo: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _publishing = false;
+        }
+    }
+}

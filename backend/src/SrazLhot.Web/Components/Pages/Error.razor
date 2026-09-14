@@ -1,0 +1,26 @@
+@page "/Error"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Diagnostics
+
+<PageTitle>Chyba</PageTitle>
+
+<h1>Něco se pokazilo.</h1>
+<p>Při zpracování požadavku došlo k chybě. Zkuste to prosím znovu.</p>
+
+@if (ShowRequestId)
+{
+    <p><small>ID požadavku: <code>@RequestId</code></small></p>
+}
+
+<p><a href="/">← Zpět na úvod</a></p>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

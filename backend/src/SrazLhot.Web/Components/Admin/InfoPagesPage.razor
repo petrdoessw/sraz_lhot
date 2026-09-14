@@ -1,0 +1,83 @@
+@page "/admin/info"
+@attribute [Authorize]
+@layout AdminLayout
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Info stránky – administrace</PageTitle>
+
+<div class="d-flex align-center mb-4">
+    <MudText Typo="Typo.h4">Info stránky</MudText>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => EditAsync(null)">
+        Nová stránka
+    </MudButton>
+</div>
+
+<MudText Class="mb-4">Doprava a parkování, kemp, kontakty, první pomoc, pravidla… Každá stránka je jedna položka v sekci Info v aplikaci.</MudText>
+
+<MudTable Items="_pages" Hover="true" Dense="true" Loading="!_loaded">
+    <HeaderContent>
+        <MudTh>Pořadí</MudTh>
+        <MudTh>Nadpis</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Pořadí">@context.SortOrder</MudTd>
+        <MudTd DataLabel="Nadpis">@context.Title</MudTd>
+        <MudTd Style="white-space: nowrap; text-align: right">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => EditAsync(context)" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => DeleteAsync(context)" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Zatím žádné stránky.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private bool _loaded;
+    private List<InfoPage> _pages = [];
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _pages = await db.InfoPages.AsNoTracking().OrderBy(p => p.SortOrder).ThenBy(p => p.Title).ToListAsync();
+        _loaded = true;
+    }
+
+    private async Task EditAsync(InfoPage? existing)
+    {
+        var page = existing is null
+            ? new InfoPage { SortOrder = (_pages.Count == 0 ? 0 : _pages.Max(p => p.SortOrder)) + 10 }
+            : new InfoPage { Id = existing.Id, Title = existing.Title, Body = existing.Body, SortOrder = existing.SortOrder };
+
+        var parameters = new DialogParameters<InfoPageDialog> { { d => d.Page, page } };
+        var dialog = await Dialogs.ShowAsync<InfoPageDialog>(existing is null ? "Nová info stránka" : "Upravit stránku", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        var result = await dialog.Result;
+        if (result is null || result.Canceled) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (page.Id == 0) db.InfoPages.Add(page);
+        else db.InfoPages.Update(page);
+        await db.SaveChangesAsync();
+
+        Snackbar.Add("Uloženo.", Severity.Success);
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(InfoPage page)
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync("Smazat stránku", $"Opravdu smazat „{page.Title}“?", yesText: "Smazat", cancelText: "Zrušit");
+        if (confirmed != true) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await db.InfoPages.Where(p => p.Id == page.Id).ExecuteDeleteAsync();
+        Snackbar.Add("Smazáno.", Severity.Success);
+        await LoadAsync();
+    }
+}

@@ -1,0 +1,49 @@
+@page "/privacy"
+@attribute [ExcludeFromInteractiveRouting]
+@inject IConfiguration Config
+
+<PageTitle>Zásady ochrany soukromí – Sraz Lhot 2027</PageTitle>
+
+<h1>Zásady ochrany soukromí</h1>
+<p>Mobilní aplikace <strong>Sraz Lhot a Lehot 2027</strong> (dále „aplikace“).</p>
+
+<h2>Provozovatel</h2>
+<p>Aplikaci provozuje fyzická osoba. Kontakt: <a href="mailto:@_contact">@_contact</a>.</p>
+
+<h2>Jaké údaje se zpracovávají</h2>
+<ul>
+    <li>
+        <strong>Identifikátor zařízení pro push notifikace</strong> (FCM token). Vytváří a uchovává ho služba
+        Firebase Cloud Messaging společnosti Google. Provozovatel k němu nemá přístup – notifikace se posílají
+        hromadně všem zařízením, která se k odběru přihlásila.
+    </li>
+    <li>
+        <strong>Záznamy o pádech aplikace</strong> (Firebase Crashlytics): model zařízení, verze systému,
+        instalační identifikátor a technický záznam chyby. Slouží výhradně k opravě chyb.
+    </li>
+    <li>
+        <strong>IP adresa</strong> v technických záznamech serveru při stahování obsahu. Uchovává se
+        nejvýše 30 dní.
+    </li>
+</ul>
+<p>
+    Aplikace nevyžaduje registraci, nezjišťuje polohu, neobsahuje reklamu ani analytiku chování uživatelů.
+</p>
+
+<h2>Komu se údaje předávají</h2>
+<p>Google Ireland Ltd. (služby Firebase Cloud Messaging a Firebase Crashlytics).</p>
+
+<h2>Vaše práva</h2>
+<p>
+    Push notifikace lze kdykoli vypnout v nastavení telefonu. Odinstalováním aplikace se ukončí veškeré
+    zpracování. S dotazy se obraťte na kontakt výše.
+</p>
+
+<p><a href="/">← Zpět</a></p>
+
+@code {
+    private string _contact = "";
+
+    protected override void OnInitialized() =>
+        _contact = Config["ContactEmail"] ?? "kontakt bude doplněn";
+}
