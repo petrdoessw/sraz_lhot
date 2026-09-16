@@ -27,9 +27,7 @@
         <MudTh colspan="5"><strong>@(((DateTime)context.Key).ToString("dddd d. M. yyyy", _cs))</strong></MudTh>
     </GroupHeaderTemplate>
     <RowTemplate>
-        <MudTd DataLabel="Čas" Style="white-space: nowrap">
-            @context.StartsAt.ToString("H:mm")@(context.EndsAt is null ? "" : $" – {context.EndsAt:H:mm}")
-        </MudTd>
+        <MudTd DataLabel="Čas" Style="white-space: nowrap">@context.StartsAt.ToString("H:mm")</MudTd>
         <MudTd DataLabel="Název">@context.Title</MudTd>
         <MudTd DataLabel="Umělec">@(context.ArtistId is null ? "" : _artistNames.GetValueOrDefault(context.ArtistId.Value, "?"))</MudTd>
         <MudTd DataLabel="Místo">@context.Place</MudTd>
@@ -77,7 +75,7 @@
             ? new ProgramItem { StartsAt = _settings.EventStart.ToDateTime(new TimeOnly(10, 0)) }
             : new ProgramItem
             {
-                Id = existing.Id, Title = existing.Title, StartsAt = existing.StartsAt, EndsAt = existing.EndsAt,
+                Id = existing.Id, Title = existing.Title, StartsAt = existing.StartsAt,
                 Place = existing.Place, Description = existing.Description, ArtistId = existing.ArtistId,
             };
 

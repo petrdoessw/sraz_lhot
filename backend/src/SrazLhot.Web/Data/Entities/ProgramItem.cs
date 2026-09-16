@@ -6,7 +6,6 @@ public class ProgramItem
     public string Title { get; set; } = "";
     /// <summary>Místní čas Europe/Prague.</summary>
     public DateTime StartsAt { get; set; }
-    public DateTime? EndsAt { get; set; }
     /// <summary>Volný text: „pódium“, „hřiště“, „u hospody“…</summary>
     public string Place { get; set; } = "";
     public string Description { get; set; } = "";

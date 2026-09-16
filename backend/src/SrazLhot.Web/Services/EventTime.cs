@@ -19,5 +19,4 @@ public static class EventTime
         return new DateTimeOffset(unspecified, Zone.GetUtcOffset(unspecified));
     }
 
-    public static DateTimeOffset? ToOffset(DateTime? local) => local is null ? null : ToOffset(local.Value);
 }

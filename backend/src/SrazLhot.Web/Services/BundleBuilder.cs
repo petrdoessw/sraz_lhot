@@ -32,7 +32,7 @@ public class BundleBuilder(IDbContextFactory<AppDbContext> dbFactory, MediaServi
                 media.PublicUrl(settings.MapImageFile),
                 settings.ContactEmail),
             Program: program.Select(p => new ProgramItemDto(
-                p.Id, p.Title, EventTime.ToOffset(p.StartsAt), EventTime.ToOffset(p.EndsAt),
+                p.Id, p.Title, EventTime.ToOffset(p.StartsAt),
                 p.Place, p.ArtistId, p.Description)).ToList(),
             Artists: artists.Select(a => new ArtistDto(
                 a.Id, a.Name, a.Description, media.PublicUrl(a.PhotoFile),

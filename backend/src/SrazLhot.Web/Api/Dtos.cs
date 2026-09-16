@@ -22,7 +22,6 @@ public record ProgramItemDto(
     int Id,
     string Title,
     DateTimeOffset StartsAt,
-    DateTimeOffset? EndsAt,
     string Place,
     int? ArtistId,
     string Description);

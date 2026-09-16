@@ -191,9 +191,6 @@ namespace SrazLhot.Web.Data.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
-                    b.Property<DateTime?>("EndsAt")
-                        .HasColumnType("timestamp without time zone");
-
                     b.Property<string>("Place")
                         .IsRequired()
                         .HasMaxLength(100)

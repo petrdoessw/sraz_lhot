@@ -3,16 +3,8 @@
         <MudForm @ref="_form">
             <MudTextField @bind-Value="Item.Title" Label="Název" Required="true" RequiredError="Zadejte název." MaxLength="200" Class="mb-3" />
 
-            <MudGrid>
-                <MudItem xs="12" sm="6">
-                    <MudTextField T="DateTime?" @bind-Value="_startsAt" Label="Začátek" InputType="InputType.DateTimeLocal" Format="s"
-                                  Required="true" RequiredError="Zadejte začátek." />
-                </MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudTextField T="DateTime?" @bind-Value="Item.EndsAt" Label="Konec (nepovinné)" InputType="InputType.DateTimeLocal" Format="s"
-                                  Validation="@((Func<DateTime?, string?>)ValidateEnd)" />
-                </MudItem>
-            </MudGrid>
+            <MudTextField T="DateTime?" @bind-Value="_startsAt" Label="Začátek" InputType="InputType.DateTimeLocal" Format="s"
+                          Required="true" RequiredError="Zadejte začátek." Class="mb-3" />
 
             <MudSelect T="int?" @bind-Value="Item.ArtistId" Label="Umělec (nepovinné)" Clearable="true" Class="mb-3">
                 @foreach (var a in Artists)
@@ -43,9 +35,6 @@
     private DateTime? _startsAt;
 
     protected override void OnInitialized() => _startsAt = Item.StartsAt;
-
-    private string? ValidateEnd(DateTime? end) =>
-        end is not null && _startsAt is not null && end <= _startsAt ? "Konec musí být po začátku." : null;
 
     private async Task SaveAsync()
     {

@@ -21,7 +21,7 @@
 
 | Funkce | Poznámka |
 |---|---|
-| Program po dnech | Jeden lineární seznam pro celý areál, nepřekrývá se. Položka: název, začátek, konec, **místo** (text – „pódium“, „hřiště“…), volitelně umělec, krátký popis |
+| Program po dnech | Jeden lineární seznam pro celý areál, nepřekrývá se. Položka: název, začátek (bez konce – „právě hraje“ = do začátku další položky), **místo** (text – „pódium“, „hřiště“…), volitelně umělec, krátký popis |
 | Detail umělce | Název, foto, krátký popis, **seznam odkazů** (Spotify, Bandzone, YouTube, Instagram, web) – otevírá se z položky programu |
 | „Právě hraje / následuje“ | Na úvodní obrazovce, čistě z programu a času v telefonu |
 | Plánek areálu | **Jeden obrázek** s piny a popisky zakreslenými přímo v něm, jen zoom/pan. Žádná interakce |
@@ -94,14 +94,14 @@ Jeden projekt, jeden kontejner. Admin a API sdílejí `DbContext` a entity.
 | Entita | Pole |
 |---|---|
 | `Artist` | Id, Name, Description, PhotoFile, Links (JSON: `[{type, url}]`), SortOrder |
-| `ProgramItem` | Id, Title, StartsAt, EndsAt?, Place, ArtistId?, Description |
+| `ProgramItem` | Id, Title, StartsAt, Place, ArtistId?, Description |
 | `NewsItem` | Id, Title, Body (markdown), PublishedAt, PushSentAt? |
 | `InfoPage` | Id, Title, Body (markdown), SortOrder |
 | `Settings` (1 řádek) | EventName, EventStart, EventEnd, MapImageFile, MinAppVersion, ContactEmail |
 | `PublishedBundle` | Id, Version, Json, PublishedAt |
 | `AdminUser` | Id, Username, PasswordHash |
 
-Časy: v DB UTC (`timestamptz`), v bundlu ISO 8601 s offsetem (`2027-07-02T20:00:00+02:00`). Appka zobrazuje v čase akce (Europe/Prague), ne v čase telefonu.
+Časy: v DB **místní čas akce Europe/Prague** bez zóny (`timestamp without time zone`) – organizátor zadá „pátek 20:00“ a přesně to je v DB. Na offset se převádí až při generování bundlu na jednom místě (`EventTime`): ISO 8601 s offsetem (`2027-07-02T20:00:00+02:00`). Appka zobrazuje v čase akce, ne v čase telefonu.
 
 ### Veřejné API
 
@@ -121,7 +121,7 @@ Formát bundlu (náčrt):
   "minAppVersion": "1.0.0",
   "event": { "name": "Sraz Lhot a Lehot 2027", "start": "2027-07-01", "end": "2027-07-04",
              "mapImageUrl": "https://…/media/mapa-a1b2.jpg", "contactEmail": "…" },
-  "program": [ { "id": 1, "title": "…", "startsAt": "…", "endsAt": "…", "place": "pódium",
+  "program": [ { "id": 1, "title": "…", "startsAt": "…", "place": "pódium",
                  "artistId": 5, "description": "…" } ],
   "artists": [ { "id": 5, "name": "…", "description": "…", "photoUrl": "…",
                  "links": [ { "type": "spotify", "url": "…" } ] } ],
