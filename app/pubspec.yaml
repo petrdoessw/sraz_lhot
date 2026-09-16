@@ -1,0 +1,53 @@
+name: sjezdlhot
+description: "Mobilní aplikace pro Sjezd Lhot – Zjazd Lehôt 2027 (Tvarožná Lhota)."
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # stav / DI
+  flutter_riverpod: ^2.6.1
+  # navigace (spodní lišta = StatefulShellRoute)
+  go_router: ^17.5.0
+  # HTTP – bundle s ETag, aktuality, stahování obrázků
+  dio: ^5.11.1
+  # bundle a obrázky uložené v dokumentech appky (offline)
+  path_provider: ^2.1.6
+  # plánek areálu se zoomem
+  photo_view: ^0.15.0
+  # info stránky a aktuality v markdownu
+  flutter_markdown_plus: ^1.0.12
+  # odkazy na Spotify, Bandzone, …
+  url_launcher: ^6.3.2
+  # české formáty data a času
+  intl: ^0.20.2
+  # verze appky vs. minAppVersion z bundlu
+  package_info_plus: ^10.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    # Snapshot bundlu z doby releasu – první spuštění bez signálu ukáže program.
+    - assets/data/bundle.json
+
+  fonts:
+    # Figtree (SIL OFL 1.1, viz assets/fonts/OFL.txt) – písmo z webu obce.
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree[wght].ttf
+        - asset: assets/fonts/Figtree-Italic[wght].ttf
+          style: italic
