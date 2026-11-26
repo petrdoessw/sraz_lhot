@@ -76,3 +76,4 @@ desktop.ini
 # ---------- Backend: tajemství a lokální media ----------
 backend/secrets/
 backend/src/SrazLhot.Web/media/
+backend/data/
