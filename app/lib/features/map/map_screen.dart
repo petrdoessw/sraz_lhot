@@ -19,37 +19,87 @@ class MapScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Plánek areálu')),
       body: url == null
           ? const Center(child: Text('Plánek areálu zatím není k dispozici.'))
-          : _ZoomableImage(url: url),
+          : _ZoomableImage(key: ValueKey(url), url: url),
     );
   }
 }
 
-class _ZoomableImage extends ConsumerWidget {
-  const _ZoomableImage({required this.url});
+/// Plánek se zobrazuje jen ze staženého souboru. Když stažení selže, ukáže
+/// hlášku s tlačítkem „Zkusit znovu“ – druhý pokus přes síť bez timeoutu
+/// (NetworkImage) by při slabém signálu jen nekonečně točil kolečko.
+class _ZoomableImage extends ConsumerStatefulWidget {
+  const _ZoomableImage({super.key, required this.url});
 
   final String url;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ZoomableImage> createState() => _ZoomableImageState();
+}
+
+class _ZoomableImageState extends ConsumerState<_ZoomableImage> {
+  late Future<File?> _file;
+
+  @override
+  void initState() {
+    super.initState();
+    _file = _load();
+  }
+
+  Future<File?> _load() => ref.read(imageStoreProvider).ensure(widget.url);
+
+  void _retry() => setState(() => _file = _load());
+
+  @override
+  Widget build(BuildContext context) {
     return FutureBuilder<File?>(
-      future: ref.read(imageStoreProvider).ensure(url),
+      future: _file,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
         }
         final file = snapshot.data;
-        final ImageProvider provider = file != null ? FileImage(file) : NetworkImage(url);
+        if (file == null) return _Error(onRetry: _retry);
         return PhotoView(
-          imageProvider: provider,
+          imageProvider: FileImage(file),
           backgroundDecoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
           minScale: PhotoViewComputedScale.contained,
           maxScale: PhotoViewComputedScale.covered * 4,
           initialScale: PhotoViewComputedScale.contained,
-          errorBuilder: (_, _, _) => const Center(
-            child: Text('Plánek se nepodařilo načíst. Zkuste to, až budete online.'),
-          ),
+          errorBuilder: (_, _, _) => _Error(onRetry: _retry),
         );
       },
+    );
+  }
+}
+
+class _Error extends StatelessWidget {
+  const _Error({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 48),
+            const SizedBox(height: 12),
+            const Text(
+              'Plánek se nepodařilo načíst. Zkuste to, až budete online.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Zkusit znovu'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

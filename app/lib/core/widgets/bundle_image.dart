@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
 
-/// Obrázek z bundlu: nejdřív lokální soubor (stažený natrvalo), jinak síť
-/// a mezitím stažení na pozadí. Bez URL nebo bez souboru i sítě → [fallback].
+/// Obrázek z bundlu: lokální soubor (stažený natrvalo), případně ho stáhne.
+/// Bez URL, během stahování nebo když stažení selže → [fallback].
 class BundleImage extends ConsumerStatefulWidget {
   const BundleImage({
     super.key,
@@ -56,10 +56,9 @@ class _BundleImageState extends ConsumerState<BundleImage> {
         if (file != null) {
           return Image.file(file, fit: widget.fit);
         }
-        if (snapshot.connectionState == ConnectionState.done) {
-          // Stažení selhalo – zkusit rovnou ze sítě, ať se něco ukáže, když je signál.
-          return Image.network(url, fit: widget.fit, errorBuilder: (_, _, _) => fallback);
-        }
+        // Stažení selhalo (nebo ještě běží) → zástupný obrázek. Druhý pokus přes
+        // Image.network nemá timeout a při slabém signálu by visel; obrázek se
+        // zkusí stáhnout znovu při dalším otevření obrazovky.
         return fallback;
       },
     );

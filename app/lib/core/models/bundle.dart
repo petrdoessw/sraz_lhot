@@ -1,3 +1,4 @@
+import '../config.dart';
 import 'event_time.dart';
 
 /// Celý obsah appky kromě aktualit – přesně to, co vrací `GET /api/v1/bundle`.
@@ -96,7 +97,7 @@ class EventInfo {
         name: json['name'] as String,
         start: DateTime.parse(json['start'] as String),
         end: DateTime.parse(json['end'] as String),
-        mapImageUrl: json['mapImageUrl'] as String?,
+        mapImageUrl: AppConfig.mediaUrl(json['mapImageUrl'] as String?),
         contactEmail: json['contactEmail'] as String? ?? '',
       );
 
@@ -150,7 +151,7 @@ class Artist {
         id: json['id'] as int,
         name: json['name'] as String,
         description: json['description'] as String? ?? '',
-        photoUrl: json['photoUrl'] as String?,
+        photoUrl: AppConfig.mediaUrl(json['photoUrl'] as String?),
         links: (json['links'] as List<dynamic>? ?? const [])
             .map((e) => ArtistLink.fromJson(e as Map<String, dynamic>))
             .toList(),

@@ -16,6 +16,20 @@ class AppConfig {
     return 'http://localhost:5279';
   }
 
+  /// URL obrázku z bundlu přepsaná na server, na který appka opravdu vidí.
+  ///
+  /// Backend skládá URL z `PublicBaseUrl` a to v lokálním vývoji neodpovídá
+  /// adrese, kterou zná telefon (emulátor vidí PC jako 10.0.2.2, ne localhost).
+  /// Média leží vždy na stejném serveru jako API, proto se z URL bere jen cesta.
+  static String? mediaUrl(String? url) {
+    if (url == null || url.isEmpty) return null;
+    final parsed = Uri.tryParse(url);
+    if (parsed == null) return url;
+    return Uri.parse(apiBaseUrl)
+        .replace(path: parsed.path, query: parsed.hasQuery ? parsed.query : null)
+        .toString();
+  }
+
   /// Jak často nejdřív zkoušet nový bundle při návratu do popředí.
   static const refreshThrottle = Duration(minutes: 5);
 
